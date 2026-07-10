@@ -12,13 +12,16 @@ import (
 	deletePostCommand "reddit-clone/internal/application/command/delete_post"
 	updatePostCommand "reddit-clone/internal/application/command/update_post"
 	getPostQuery "reddit-clone/internal/application/query/get_post"
+	healtzhQuery "reddit-clone/internal/application/query/healthz"
 	listPostsQuery "reddit-clone/internal/application/query/list_posts"
+	"reddit-clone/internal/infrastructure/postgres"
 	"reddit-clone/internal/logger"
 	"reddit-clone/internal/repository/post"
 	httptransport "reddit-clone/internal/transport/http"
 	createPostHTTP "reddit-clone/internal/transport/http/create_post"
 	deletePostHttp "reddit-clone/internal/transport/http/delete_post"
 	getPostHttp "reddit-clone/internal/transport/http/get_post"
+	healthzHttp "reddit-clone/internal/transport/http/healthz"
 	listPostsHttp "reddit-clone/internal/transport/http/list_posts"
 	updatePostHttp "reddit-clone/internal/transport/http/update_post"
 	"syscall"
@@ -35,6 +38,7 @@ type App struct {
 	listPostsHandlerHttp  *listPostsHttp.Handler
 	updatePostHandlerHttp *updatePostHttp.Handler
 	deletePostHandlerHttp *deletePostHttp.Handler
+	healthzHttp           *healthzHttp.Handler
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -50,7 +54,17 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	logger := logger.New(cfg.Level)
 
+	dsn := postgres.DSN(cfg.DB_HOST, cfg.DB_PORT, cfg.DB_NAME, cfg.DB_USER, cfg.DB_PASSWORD, cfg.DB_SSLMODE)
+
+	pool, err := postgres.NewPool(ctx, dsn, cfg.DB_MAXCONNS, cfg.DB_MINCONNS, cfg.DB_CONNLIFETIME)
+	if err != nil {
+		return nil, fmt.Errorf("db pool: %w", err)
+	}
+
 	repo := post.NewInMem(clock.RealClock{})
+
+	healtzhQuery := healtzhQuery.NewHandler(pool)
+	healtzhHttp := healthzHttp.NewHandler(healtzhQuery)
 
 	createPostCommand := createPostCommand.NewHandler(repo)
 	createPostHTTP := createPostHTTP.NewHandler(createPostCommand)
@@ -75,6 +89,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		listPostsHandlerHttp:  listPostsHttp,
 		updatePostHandlerHttp: updatePostHttp,
 		deletePostHandlerHttp: deletePostHttp,
+		healthzHttp:           healtzhHttp,
 	}, nil
 }
 
@@ -104,6 +119,7 @@ func run() error {
 		app.listPostsHandlerHttp,
 		app.updatePostHandlerHttp,
 		app.deletePostHandlerHttp,
+		app.healthzHttp,
 	)
 	return router.Run(ctx, ":8080") // bind/start + graceful — внутри транспорта
 }
