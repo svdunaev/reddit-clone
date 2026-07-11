@@ -8,6 +8,7 @@ import (
 	createPostHTTP "reddit-clone/internal/transport/http/create_post"
 	deletePostHttp "reddit-clone/internal/transport/http/delete_post"
 	getPostHttp "reddit-clone/internal/transport/http/get_post"
+	healtzhHttp "reddit-clone/internal/transport/http/healthz"
 	listPostsHttp "reddit-clone/internal/transport/http/list_posts"
 	updatePostHttp "reddit-clone/internal/transport/http/update_post"
 	"time"
@@ -28,6 +29,7 @@ func New(
 	listPostsHandler *listPostsHttp.Handler,
 	updatePostHandler *updatePostHttp.Handler,
 	deletePostHandler *deletePostHttp.Handler,
+	healtzhHandler *healtzhHttp.Handler,
 ) *Server {
 	r := chi.NewMux()
 
@@ -47,6 +49,7 @@ func New(
 		listPostsHandler,
 		updatePostHandler,
 		deletePostHandler,
+		healtzhHandler,
 	)
 
 	return s
@@ -58,6 +61,7 @@ func (s *Server) routes(
 	listPostsHandler *listPostsHttp.Handler,
 	updatePostHandler *updatePostHttp.Handler,
 	deletePostHandler *deletePostHttp.Handler,
+	healthzHandler *healtzhHttp.Handler,
 ) {
 	s.router.Route("/api/posts", func(r chi.Router) {
 		r.Post("/", createHandler.HandleCreatePost)
@@ -66,11 +70,7 @@ func (s *Server) routes(
 		r.Put("/{id}", updatePostHandler.HandleUpdatePost)
 		r.Delete("/{id}", deletePostHandler.HandleDeletePost)
 	})
-	s.router.Get("/health", s.health)
-}
-
-func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
+	s.router.Get("/healthz", healthzHandler.HandleHealthz)
 }
 
 func (r *Server) Run(ctx context.Context, addr string) error {
