@@ -8,10 +8,10 @@ import (
 
 func (r *Repository) Create(ctx context.Context, post domain.Post) (domain.Post, error) {
 	query, args, err := psql.
-		Insert("posts").
-		Columns("author", "title", "body", "subreddit_name").
+		Insert(postsTable).
+		Columns(authorColumn, titleColumn, bodyColumn, subredditNameColumn).
 		Values(post.Author, post.Title, post.Body, post.SubredditName).
-		Suffix("RETURNING id, score, created_at, updated_at").
+		Suffix(fmt.Sprintf("RETURNING %s, %s, %s, %s", idColumn, scoreColumn, createdAtColumn, updatedAtColumn)).
 		ToSql()
 
 	if err != nil {

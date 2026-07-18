@@ -7,9 +7,9 @@ import (
 )
 
 func (r *Repository) List(ctx context.Context) ([]domain.Post, error) {
-	query, args, err := psql.Select("id", "author", "title", "body", "subreddit_name", "score", "created_at", "updated_at").
-		From("posts").
-		OrderBy("created_at DESC").
+	query, args, err := psql.Select(postsTableAllColumns...).
+		From(postsTable).
+		OrderBy(createdAtColumn + " DESC").
 		ToSql()
 	if err != nil {
 		return nil, fmt.Errorf("build query list all: %w", err)

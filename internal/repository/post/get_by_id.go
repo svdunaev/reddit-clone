@@ -12,8 +12,8 @@ import (
 )
 
 func (r *Repository) GetById(ctx context.Context, id uuid.UUID) (domain.Post, error) {
-	query, args, err := psql.Select("id", "author", "title", "body", "subreddit_name", "score", "created_at", "updated_at").
-		From("posts").
+	query, args, err := psql.Select(postsTableAllColumns...).
+		From(postsTable).
 		Where(sq.Eq{"id": id}).
 		ToSql()
 	if err != nil {

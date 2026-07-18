@@ -10,7 +10,7 @@ import (
 )
 
 func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {
-	query, args, err := psql.Delete("posts").
+	query, args, err := psql.Delete(postsTable).
 		Where(squirrel.Eq{"id": id}).
 		ToSql()
 	if err != nil {

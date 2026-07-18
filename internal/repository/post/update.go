@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	domain "reddit-clone/internal/domain/post"
+	"strings"
 
 	"github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -12,12 +13,16 @@ import (
 )
 
 func (r *Repository) Update(ctx context.Context, id uuid.UUID, post domain.Post) (domain.Post, error) {
-	query, args, err := psql.Update("posts").
-		Set("title", post.Title).
-		Set("body", post.Body).
-		Set("updated_at", squirrel.Expr("now()")).
+	updateData := map[string]any{
+		titleColumn:     post.Title,
+		bodyColumn:      post.Body,
+		updatedAtColumn: squirrel.Expr("now()"),
+	}
+
+	query, args, err := psql.Update(postsTable).
+		SetMap(updateData).
 		Where(squirrel.Eq{"id": id}).
-		Suffix("RETURNING id, title, author, body, subreddit_name, score, created_at, updated_at").
+		Suffix("RETURNING " + strings.Join(postsTableAllColumns, ", ")).
 		ToSql()
 	if err != nil {
 		return domain.Post{}, fmt.Errorf("build update query: %w", err)
