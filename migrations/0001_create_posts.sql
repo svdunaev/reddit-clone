@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS posts (
     subreddit_name VARCHAR NOT NULL,
     score INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT now(),
-    updated_at TIMESTAMP DEFAULT now(),
+    updated_at TIMESTAMP DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts (created_at DESC);

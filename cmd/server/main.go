@@ -61,6 +61,14 @@ func NewApp(ctx context.Context) (*App, error) {
 		return nil, fmt.Errorf("db pool: %w", err)
 	}
 
+	var (
+		_ createPostCommand.PostRepository = (*post.Repository)(nil)
+		_ listPostsQuery.PostRepository    = (*post.Repository)(nil)
+		_ getPostQuery.PostRepository      = (*post.Repository)(nil)
+		_ deletePostCommand.PostRepository = (*post.Repository)(nil)
+		_ updatePostCommand.PostRepository = (*post.Repository)(nil)
+	)
+
 	repo := post.NewInMem(clock.RealClock{})
 
 	healtzhQuery := healtzhQuery.NewHandler(pool)
