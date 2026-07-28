@@ -25,12 +25,17 @@ func mapPgxErr(err error) error {
 
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
-		case "23505":
+		case conflictErrorCode:
 			return domain.ErrConflict
-		case "23503":
+		case pgForeignKeyValidation:
+			field := pgErr.ColumnName
+			if field == "" {
+				field = pgErr.ConstraintName
+			}
+
 			return &ValidationErr{domain.ValidationError{
-				Field:  pgErr.ConstraintName,
-				Reason: "referenced record does not exist",
+				Field:  field,
+				Reason: "referenced a missing row",
 			}}
 		}
 	}

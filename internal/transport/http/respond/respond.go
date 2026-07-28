@@ -47,7 +47,6 @@ func JSON(w http.ResponseWriter, status int, v any) {
 
 func Error(w http.ResponseWriter, status int, code, msg string) {
 	JSON(w, status, HttpError{Error: Errors{Code: code}})
-	_ = msg
 }
 
 func ValidationFailed(w http.ResponseWriter, code string, details []domain.ValidationError) {
