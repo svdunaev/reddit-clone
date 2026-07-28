@@ -15,12 +15,12 @@ func (r *Repository) Create(ctx context.Context, post domain.Post) (domain.Post,
 		ToSql()
 
 	if err != nil {
-		return domain.Post{}, fmt.Errorf("build insert query: %w", err)
+		return domain.Post{}, mapPgxErr(err)
 	}
 
 	row := r.pool.QueryRow(ctx, query, args...)
 	if err = row.Scan(&post.Id, &post.Score, &post.CreatedAt, &post.UpdatedAt); err != nil {
-		return domain.Post{}, fmt.Errorf("exec insert query: %w", err)
+		return domain.Post{}, mapPgxErr(err)
 	}
 
 	return post, nil

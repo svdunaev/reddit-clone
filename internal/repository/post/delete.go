@@ -2,7 +2,6 @@ package post
 
 import (
 	"context"
-	"fmt"
 	domain "reddit-clone/internal/domain/post"
 
 	"github.com/Masterminds/squirrel"
@@ -14,12 +13,12 @@ func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {
 		Where(squirrel.Eq{"id": id}).
 		ToSql()
 	if err != nil {
-		return fmt.Errorf("build delete query: %w", err)
+		return mapPgxErr(err)
 	}
 
 	cmdTag, err := r.pool.Exec(ctx, query, args...)
 	if err != nil {
-		return fmt.Errorf("exec delete query: %w", err)
+		return mapPgxErr(err)
 	}
 
 	if cmdTag.RowsAffected() == 0 {

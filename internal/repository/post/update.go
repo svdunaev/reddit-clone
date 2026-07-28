@@ -3,7 +3,6 @@ package post
 import (
 	"context"
 	"errors"
-	"fmt"
 	domain "reddit-clone/internal/domain/post"
 	"strings"
 
@@ -25,7 +24,7 @@ func (r *Repository) Update(ctx context.Context, id uuid.UUID, post domain.Post)
 		Suffix("RETURNING " + strings.Join(postsTableAllColumns, ", ")).
 		ToSql()
 	if err != nil {
-		return domain.Post{}, fmt.Errorf("build update query: %w", err)
+		return domain.Post{}, mapPgxErr(err)
 	}
 
 	row := r.pool.QueryRow(ctx, query, args...)
@@ -33,9 +32,9 @@ func (r *Repository) Update(ctx context.Context, id uuid.UUID, post domain.Post)
 	updated, err := scanRow(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Post{}, domain.ErrNotFound
+			return domain.Post{}, mapPgxErr(err)
 		}
-		return domain.Post{}, fmt.Errorf("exec update query: %w", err)
+		return domain.Post{}, mapPgxErr(err)
 	}
 
 	return updated, nil

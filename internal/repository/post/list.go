@@ -2,7 +2,6 @@ package post
 
 import (
 	"context"
-	"fmt"
 	domain "reddit-clone/internal/domain/post"
 )
 
@@ -12,12 +11,12 @@ func (r *Repository) List(ctx context.Context) ([]domain.Post, error) {
 		OrderBy(createdAtColumn + " DESC").
 		ToSql()
 	if err != nil {
-		return nil, fmt.Errorf("build query list all: %w", err)
+		return nil, mapPgxErr(err)
 	}
 
 	rows, err := r.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("exec select query: %w", err)
+		return nil, mapPgxErr(err)
 	}
 	defer rows.Close()
 
@@ -32,7 +31,7 @@ func (r *Repository) List(ctx context.Context) ([]domain.Post, error) {
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate rows: %w", err)
+		return nil, mapPgxErr(err)
 	}
 
 	return posts, nil
