@@ -1,10 +1,8 @@
 package get_post
 
 import (
-	"errors"
 	"net/http"
 	"reddit-clone/internal/application/query/get_post"
-	domain "reddit-clone/internal/domain/post"
 	"reddit-clone/internal/transport/http/respond"
 
 	"github.com/go-chi/chi/v5"
@@ -35,11 +33,7 @@ func (h *Handler) HandleGetPost(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.query.Handle(r.Context(), query)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			respond.Error(w, http.StatusNotFound, result.Error.Code, err.Error())
-			return
-		}
-		respond.Error(w, http.StatusInternalServerError, "internal_error", "something went wrong")
+		respond.WriteDomainError(w, err)
 		return
 	}
 
