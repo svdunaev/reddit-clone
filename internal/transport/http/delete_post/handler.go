@@ -1,10 +1,8 @@
 package delete_post
 
 import (
-	"errors"
 	"net/http"
 	"reddit-clone/internal/application/command/delete_post"
-	domain "reddit-clone/internal/domain/post"
 	"reddit-clone/internal/transport/http/respond"
 
 	"github.com/go-chi/chi/v5"
@@ -35,11 +33,7 @@ func (h *Handler) HandleDeletePost(w http.ResponseWriter, r *http.Request) {
 
 	err = h.cmd.Handle(r.Context(), cmd)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			respond.Error(w, http.StatusNotFound, NotFoundErrorCode, err.Error())
-			return
-		}
-		respond.Error(w, http.StatusInternalServerError, "internal_error", "something went wrong")
+		respond.WriteDomainError(w, err)
 		return
 	}
 

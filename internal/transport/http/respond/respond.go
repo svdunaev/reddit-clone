@@ -2,6 +2,8 @@ package respond
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	domain "reddit-clone/internal/domain/post"
 	"time"
@@ -44,9 +46,35 @@ func JSON(w http.ResponseWriter, status int, v any) {
 }
 
 func Error(w http.ResponseWriter, status int, code, msg string) {
-	JSON(w, status, map[string]any{"error": map[string]any{"code": code, "message": msg}})
+	JSON(w, status, HttpError{Error: Errors{Code: code}})
 }
 
 func ValidationFailed(w http.ResponseWriter, code string, details []domain.ValidationError) {
-	JSON(w, http.StatusBadRequest, map[string]any{"errors": map[string]any{"code": code, "details": details}})
+	JSON(w, http.StatusBadRequest, HttpError{Error: Errors{Code: code, Details: details}})
+}
+
+type validationDetailer interface {
+	ValidationErrors() []domain.ValidationError
+}
+
+func WriteDomainError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		Error(w, http.StatusNotFound, "not_found", err.Error())
+
+	case errors.Is(err, domain.ErrConflict):
+		Error(w, http.StatusConflict, "conflict", err.Error())
+
+	case errors.Is(err, domain.ErrValidation):
+		var details []domain.ValidationError
+		var vd validationDetailer
+		if errors.As(err, &vd) {
+			details = vd.ValidationErrors()
+		}
+		ValidationFailed(w, "validation_error", details)
+
+	default:
+		log.Printf("unhandled error: %v", err)
+		Error(w, http.StatusInternalServerError, "internal_error", err.Error())
+	}
 }

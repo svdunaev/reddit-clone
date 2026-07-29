@@ -12,3 +12,6 @@ const updatedAtColumn string = "updated_at"
 const postsTable string = "posts"
 
 var postsTableAllColumns = []string{"id", "author", "title", "body", "subreddit_name", "score", "created_at", "updated_at"}
+
+const conflictErrorCode = "23505"
+const pgForeignKeyValidation = "23503"

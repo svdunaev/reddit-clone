@@ -2,10 +2,8 @@ package update_post
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"reddit-clone/internal/application/command/update_post"
-	domain "reddit-clone/internal/domain/post"
 	"reddit-clone/internal/transport/http/respond"
 
 	"github.com/go-chi/chi/v5"
@@ -55,15 +53,7 @@ func (h *Handler) HandleUpdatePost(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.cmd.Handle(r.Context(), cmd)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			respond.Error(w, http.StatusNotFound, NotFoundErrorCode, err.Error())
-			return
-		}
-		if errors.Is(err, domain.ErrValidation) {
-			respond.ValidationFailed(w, result.Errors.Code, result.Errors.Details)
-			return
-		}
-		respond.Error(w, http.StatusInternalServerError, "internal_error", "something went wrong")
+		respond.WriteDomainError(w, err)
 		return
 	}
 
