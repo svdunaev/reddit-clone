@@ -1,3 +1,6 @@
+-include .env
+export
+
 .DEFAULT_GOAL: help
 
 # mockgen is run via `go run` so the version is pinned by go.mod (no global install needed).
@@ -5,6 +8,17 @@
 MOCKGEN   ?= go run go.uber.org/mock/mockgen
 MOCKS_DIR := internal/mocks
 MOCK_PKG  := mocks
+
+POSTGRES_SERVICE ?= postgres
+POSTGRES_DB ?= reddit_clone_db
+POSTGRES_HOST ?= localhost
+POSTGRES_PORT ?= 5432
+POSTGRES_SSL ?= disable
+
+MIGRATIONS_DIR ?= ./migrations
+
+DB_DSN := postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)?sslmode=$(POSTGRES_SSL)
+
 
 GOLANGCI_LINT_VERSION := v2.12.0
 
@@ -17,8 +31,29 @@ help: ## shows available commands
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*##"}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
+.PHONY: postgres-up
+postgres-up:
+	@docker compose up -d $(POSTGRES_SERVICE)
+	@echo "Waiting for postgres to be ready..."
+	@i=0; \
+	until docker compose exec -T $(POSTGRES_SERVICE) pg_isready -U $(POSTGRES_USER) > /dev/null 2>&1; do \
+		i=$$((i+1)); \
+		if [ $$i -ge 30 ]; then \
+			echo "postgres did not become ready in time"; \
+			exit 1; \
+		fi; \
+		sleep 1; \
+	done
+
+.PHONY: migrate-up
+migrate-up:
+	@go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DB_DSN)" up
+
 run: cmd/server/main.go ## builds project and runs the binary file
 	@go run cmd/server/main.go 
+
+.PHONY: start
+start: postgres-up migrate-up run
 
 test: ## runs tests
 	@echo Testing...
