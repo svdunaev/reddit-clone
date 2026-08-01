@@ -27,18 +27,19 @@ import (
 	"syscall"
 
 	"github.com/joho/godotenv"
-	"k8s.io/utils/clock"
 )
 
 type App struct {
 	log                   *slog.Logger
-	repo                  *post.Store
+	repo                  *post.Repository
 	createPostHandlerHTTP *createPostHTTP.Handler
 	getPostHandlerHttp    *getPostHttp.Handler
 	listPostsHandlerHttp  *listPostsHttp.Handler
 	updatePostHandlerHttp *updatePostHttp.Handler
 	deletePostHandlerHttp *deletePostHttp.Handler
 	healthzHttp           *healthzHttp.Handler
+
+	cleanup func()
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -56,6 +57,12 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	dsn := postgres.DSN(cfg.DB_HOST, cfg.DB_PORT, cfg.DB_NAME, cfg.DB_USER, cfg.DB_PASSWORD, cfg.DB_SSLMODE)
 
+	if os.Getenv("MIGRATE_ON_START") == "true" {
+		if err := postgres.Migrate(dsn); err != nil {
+			return nil, fmt.Errorf("migrate: %w", err)
+		}
+	}
+
 	pool, err := postgres.NewPool(ctx, dsn, cfg.DB_MAXCONNS, cfg.DB_MINCONNS, cfg.DB_CONNLIFETIME)
 	if err != nil {
 		return nil, fmt.Errorf("db pool: %w", err)
@@ -69,39 +76,51 @@ func NewApp(ctx context.Context) (*App, error) {
 		_ updatePostCommand.PostRepository = (*post.Repository)(nil)
 	)
 
-	repo := post.NewInMem(clock.RealClock{})
+	// repoInMem := post.NewInMem(clock.RealClock{})
+	repoPgx := post.New(pool)
 
 	healtzhQuery := healtzhQuery.NewHandler(pool)
 	healtzhHttp := healthzHttp.NewHandler(healtzhQuery)
 
-	createPostCommand := createPostCommand.NewHandler(repo)
+	createPostCommand := createPostCommand.NewHandler(repoPgx)
 	createPostHTTP := createPostHTTP.NewHandler(createPostCommand)
 
-	getPostQuery := getPostQuery.NewHandler(repo)
+	getPostQuery := getPostQuery.NewHandler(repoPgx)
 	getPostHttp := getPostHttp.NewHandler(getPostQuery)
 
-	listPostsQuery := listPostsQuery.NewHandler(repo)
+	listPostsQuery := listPostsQuery.NewHandler(repoPgx)
 	listPostsHttp := listPostsHttp.NewHandler(listPostsQuery)
 
-	updatePostCommand := updatePostCommand.NewHandler(repo)
+	updatePostCommand := updatePostCommand.NewHandler(repoPgx)
 	updatePostHttp := updatePostHttp.NewHandler(updatePostCommand)
 
-	deletePostCommand := deletePostCommand.NewHandler(repo)
+	deletePostCommand := deletePostCommand.NewHandler(repoPgx)
 	deletePostHttp := deletePostHttp.NewHandler(deletePostCommand)
 
 	return &App{
 		log:                   logger,
-		repo:                  repo,
+		repo:                  repoPgx,
 		createPostHandlerHTTP: createPostHTTP,
 		getPostHandlerHttp:    getPostHttp,
 		listPostsHandlerHttp:  listPostsHttp,
 		updatePostHandlerHttp: updatePostHttp,
 		deletePostHandlerHttp: deletePostHttp,
 		healthzHttp:           healtzhHttp,
+
+		cleanup: func() {
+			logger.Info("closing db pool")
+			pool.Close()
+		},
 	}, nil
 }
 
-func (a *App) Close() error { return nil }
+func (a *App) Close() error {
+	if a.cleanup != nil {
+		a.cleanup()
+	}
+
+	return nil
+}
 
 func main() {
 	if err := run(); err != nil {
