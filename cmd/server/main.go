@@ -55,7 +55,7 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	logger := logger.New(cfg.Level)
 
-	dsn := postgres.DSN(cfg.DB_HOST, cfg.DB_PORT, cfg.DB_NAME, cfg.DB_USER, cfg.DB_PASSWORD, cfg.DB_SSLMODE)
+	dsn := postgres.DSNFromEnv()
 
 	if os.Getenv("MIGRATE_ON_START") == "true" {
 		if err := postgres.Migrate(dsn); err != nil {
@@ -63,7 +63,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 	}
 
-	pool, err := postgres.NewPool(ctx, dsn, cfg.DB_MAXCONNS, cfg.DB_MINCONNS, cfg.DB_CONNLIFETIME)
+	pool, err := postgres.NewPool(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("db pool: %w", err)
 	}
