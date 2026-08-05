@@ -26,13 +26,11 @@ GOLANGCI_LINT_VERSION := v2.12.0
 # These live outside the project so they can't be auto-discovered from source.
 EXTERNAL_MOCKS := k8s.io/utils/clock:Clock
 
-.PHONY: help
+.PHONY: help db-up db-down db-volume-down db-reset migrate-up migrate-down migrate-new migrate-status run start test lint install-tools build generate-mocks
 help: ## shows available commands
-	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) \
-		| awk 'BEGIN {FS = ":.*##"}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+.*:.*## / {sub(/[ \t]*$$/, "", $$1); printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-.PHONY: postgres-up
-db-up:
+db-up: ## starts database
 	@docker compose up -d $(POSTGRES_SERVICE)
 	@echo "Waiting for postgres to be ready..."
 	@i=0; \
@@ -46,23 +44,39 @@ db-up:
 	done
 	@echo "Postgres is Up"
 
-.PHONY: migrate-up
-migrate-up:
+db-down: ## stops database
+	@docker compose stop $(POSTGRES_SERVICE)
+
+migrate-up: ## applies migrations
 	@go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DB_DSN)" up
+
+migrate-down: ## rolls back migrations
+	@go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DB_DSN)" down
+
+migrate-new: ## creates a new goose migration (e.g. make migrate-new name=create_users_table)
+	@if [ -z "$(name)" ]; then \
+		echo "Error: 'name' variable is required. Usage: make migrate-new name=migration_name"; \
+		exit 1; \
+	fi
+	@go tool goose -dir $(MIGRATIONS_DIR) create $(name) sql
+
+migrate-status: ## shows status of currently applied migrations
+	@go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DB_DSN)" status
 
 run: cmd/server/main.go ## builds project and runs the binary file
 	@go run cmd/server/main.go 
 
-.PHONY: start
-start: db-up migrate-up run
+start: db-up migrate-up run ## starts an application
+
+db-volume-down: ## stops database and deletes existing db volumes
+	@docker compose down -v
+
+db-reset: db-volume-down db-up migrate-up ## resets database
 
 test: ## runs tests
 	@echo Testing...
-
-
-.PHONY: lint install-tools
  
-install-tools:
+install-tools: ## installs tools, required for the project
 	@go get -tool github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 
 lint: ## runs linter
@@ -73,8 +87,7 @@ build: cmd/server/main.go ## builds project
 	@go build -o bin/main cmd/server/main.go
 	@./bin/main
 
-.PHONY: generate-mocks
-generate-mocks:
+generate-mocks: ## generates mocks for testing the project
 	@find . -name "deps.go" -type f | while read -r file; do \
 		dir="$$(dirname "$$file")"; \
 		mock_file="$$dir/deps_mock.go"; \
