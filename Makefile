@@ -32,7 +32,7 @@ help: ## shows available commands
 		| awk 'BEGIN {FS = ":.*##"}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: postgres-up
-postgres-up:
+db-up:
 	@docker compose up -d $(POSTGRES_SERVICE)
 	@echo "Waiting for postgres to be ready..."
 	@i=0; \
@@ -44,6 +44,7 @@ postgres-up:
 		fi; \
 		sleep 1; \
 	done
+	@echo "Postgres is Up"
 
 .PHONY: migrate-up
 migrate-up:
@@ -53,7 +54,7 @@ run: cmd/server/main.go ## builds project and runs the binary file
 	@go run cmd/server/main.go 
 
 .PHONY: start
-start: postgres-up migrate-up run
+start: db-up migrate-up run
 
 test: ## runs tests
 	@echo Testing...
